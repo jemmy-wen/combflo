@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- IG 三張一組：每張 1080×1440（3:4，IG 個人頁格狀的比例），版面跟臉書痛點小圖（dist/assets/fb/fb-0*.png）一致：
+     上方深色標籤、中間一個大插圖、下方米白卡片放標題。三張並排是預覽，?tile=1／2／3 只輸出其中一張。
+     用 tools/social/render.py 輸出。 -->
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<link rel="stylesheet" href="social.css">
+<style>
+html,body{width:3240px;height:1440px}
+body.one{width:1080px}
+.row{position:absolute;left:0;top:0;display:flex}
+.tile{position:relative;width:1080px;height:1440px;background:#e6f0ee}
+
+.tag{position:absolute;top:96px;left:50%;translate:-50% 0;padding:18px 44px;border-radius:999px;background:var(--ink);color:#fffdf6;
+  font-size:40px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.art{position:absolute;left:50%;top:236px;height:640px;translate:-50% 0;display:flex;align-items:flex-end;justify-content:center}
+.art img{max-height:100%;max-width:820px;object-fit:contain}
+.shadow{position:absolute;left:50%;top:868px;width:500px;height:52px;margin-left:-250px;border-radius:50%;background:#223e3c14}
+
+.card{position:absolute;left:66px;right:66px;top:900px;bottom:80px;border-radius:52px;background:#fffdf6;box-shadow:0 24px 50px -30px #223e3c55;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px}
+.card .h1{font-size:84px;line-height:1.32}
+.card p{margin-top:24px;font-size:36px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.card p b{color:var(--orange-deep)}
+.h1 em{font-style:normal;color:var(--orange-deep)}
+</style></head><body>
+<div class="row">
+  <section class="tile">
+    <p class="tag">你是不是也遇過？ 01</p>
+    <div class="art"><img src="../../dist/assets/r-12-v1.png" alt="" style="height:560px"></div>
+    <div class="shadow"></div>
+    <div class="card">
+      <h1 class="h1">工廠從接單到出貨，<br>到底<span class="accent">卡在哪</span>？</h1>
+      <p>資料到處找、系統將就用，時間都卡在這裡。</p>
+    </div>
+  </section>
+
+  <section class="tile">
+    <p class="tag">CombFlo 工廠流程梳理 02</p>
+    <div class="art"><img src="../../dist/assets/s-01-v1.png" alt=""></div>
+    <div class="shadow"></div>
+    <div class="card">
+      <h1 class="h1">拒絕沒有效率<br>多一點「<span class="accent">有效產能</span>」</h1>
+      <p>先把流程理清楚，再決定工具怎麼用。</p>
+    </div>
+  </section>
+
+  <section class="tile">
+    <p class="tag">第一步，先盤點 03</p>
+    <div class="art"><img src="../../dist/assets/a-01-questionnaire-v1.png" alt="" style="height:760px;max-height:none;max-width:none;margin-bottom:-120px"></div>
+    <div class="shadow"></div>
+    <div class="card">
+      <h1 class="h1"><em>5</em> 分鐘<br><span class="accent">免費流程盤點</span></h1>
+      <p>9 題線上問答・點個人檔案連結開始</p>
+    </div>
+  </section>
+</div>
+<script>
+  // ?tile=N → 只顯示第 N 張
+  const n = +new URLSearchParams(location.search).get('tile');
+  if (n >= 1 && n <= 3) {
+    document.body.classList.add('one');
+    document.querySelector('.row').style.left = -(n - 1) * 1080 + 'px';
+  }
+</script>
+</body></html>
