@@ -180,6 +180,20 @@ dialog::backdrop{background:#173a36a6;backdrop-filter:blur(5px)}
 .footer-links{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .footer-links a,.footer-links button{font-size:14px;padding:8px 14px;border-radius:var(--pill);border:0;background:none;color:#d8e3dc;transition:background-color .2s}
 .footer-links a:hover,.footer-links button:hover{background:#ffffff12}
+/* 營運團隊：時行創意 */
+.footer-company{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;padding:32px 0;border-bottom:1px solid #ffffff1a}
+.fc-label{font:400 12px/1 var(--pixel);letter-spacing:.08em;color:#8fa79f;margin-bottom:12px}
+.fc-name{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--cream);padding:6px 14px 6px 0;border-radius:var(--pill);transition:color .2s}
+.fc-name:hover{color:var(--ochre)}
+.fc-desc{margin-top:6px;max-width:34em;font-size:13px;line-height:1.8;color:#a9c0b7}
+.fc-mail{display:inline-block;font-size:15px;font-weight:700;color:var(--cream);transition:color .2s}
+.fc-mail:hover{color:var(--ochre)}
+.fc-social{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.fc-social a{font-size:13px;padding:7px 13px;border-radius:var(--pill);background:#ffffff12;color:#d8e3dc;transition:background-color .2s}
+.fc-social a:hover{background:#ffffff24}
+.ext-ic{flex-shrink:0}
+.nav .nav-parent{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.nav .nav-parent:hover{color:var(--ink)}
 .footer-bottom{padding-top:24px;font-size:12px;color:#8fa79f;display:flex;justify-content:space-between;gap:16px}
 
 /* ============ Floating CTA ============ */
@@ -227,6 +241,7 @@ dialog::backdrop{background:#173a36a6;backdrop-filter:blur(5px)}
   .footer-top{flex-direction:column}
   .footer-links{justify-content:flex-start;margin-left:-14px}
   .footer-bottom{flex-direction:column}
+  .footer-company{grid-template-columns:1fr;gap:28px}
   .fab{right:12px;bottom:12px;padding:8px 18px 8px 8px}
   .fab-icon{width:38px;height:38px}
   .fab-text b{font-size:14px}
