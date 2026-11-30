@@ -46,8 +46,12 @@
 @keyframes bob{50%{transform:translateY(-5px)}}
 
 @keyframes flow{from{background-position:100% 0}to{background-position:-100% 0}}
-.scroll-cue{position:absolute;z-index:5;right:4%;bottom:24px;width:48px;height:48px;border-radius:50%;background:var(--paper);box-shadow:var(--sh-1);display:grid;place-items:center}
-.scroll-cue span{width:12px;height:14px;background:var(--ink);clip-path:polygon(35% 0,65% 0,65% 50%,100% 50%,50% 100%,0 50%,35% 50%);animation:cue 1.6s ease-in-out infinite}
+/* same shape, shadow, hover and pixel icon grid as .bgm-btn (site.css) — only the colours differ */
+.scroll-cue{position:absolute;z-index:5;right:84px;bottom:20px; /* sits left of the fixed .bgm-btn (right 20 + 48 + 16 gap) */width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  background:var(--paper);color:var(--ink);box-shadow:0 4px 0 #223e3c2e,0 18px 30px -16px #223e3c66;transition:transform .2s var(--ease)}
+.scroll-cue:hover{transform:translateY(-3px)}
+.scroll-cue:active{transform:translateY(2px)}
+.scroll-cue svg{animation:cue 1.6s steps(2,jump-none) infinite}
 @keyframes cue{50%{transform:translateY(4px)}}
 
 /* ---------- PIN ENGINE ---------- */
