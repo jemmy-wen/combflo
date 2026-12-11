@@ -106,6 +106,30 @@ body[data-screen=loading] .site-footer{display:none}
 .q-feedback.warn{color:var(--orange-deep)}
 .q-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:10px}
 
+/* 結果產生中的留資 pop-up */
+dialog.lead-pop{max-width:600px;padding:0;overflow:visible;border-radius:36px}
+.lead-pop-art{position:absolute;top:-92px;right:28px;width:120px;height:132px;pointer-events:none}
+.lead-form{display:grid;gap:16px;padding:40px 40px 36px;max-height:calc(100svh - 120px);overflow:auto}
+.lead-status{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800;color:var(--teal)}
+.lead-dot{width:9px;height:9px;border-radius:50%;background:var(--orange);animation:leadpulse 1s ease-in-out infinite}
+.lead-pop.is-ready .lead-dot{animation:none;background:var(--teal)}
+@keyframes leadpulse{50%{opacity:.25;transform:scale(.7)}}
+.lead-pop h2:focus{outline:0}
+.lead-pop h2{font-size:clamp(23px,2.6vw,30px);font-weight:900;line-height:1.4;padding-right:110px}
+.lead-copy{font-size:15px;line-height:1.85;color:var(--muted)}
+.lead-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lead-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:4px}
+body:has(dialog.lead-pop[open]) .loading-text{opacity:0}
+@media (max-width:620px){
+  .lead-pop-art{top:-70px;right:14px;width:88px;height:100px}
+  .lead-form{padding:30px 20px 22px}
+  .lead-pop h2{padding-right:64px}
+  .lead-fields{grid-template-columns:1fr}
+  .lead-actions .btn{flex:1 1 100%}
+  .lead-actions .btn[type=submit]{order:-1}
+}
+@media (prefers-reduced-motion:reduce){.lead-dot{animation:none}}
+
 /* ---------- LOADING ---------- */
 .loading{min-height:100svh;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:var(--ink);color:var(--cream);text-align:center;padding:40px 20px}
 .loading-card{width:190px;height:260px;border-radius:30px;background:var(--teal) radial-gradient(#ffffff1f 1.5px,transparent 1.6px) 0 0/18px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;box-shadow:0 6px 0 #0f2523,0 40px 60px -30px #000;animation:shuffle 1.2s var(--ease) infinite}

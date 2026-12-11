@@ -95,7 +95,11 @@
   }
 
   // ================= State =================
-  let state = Object.assign({ answers: {}, step: 0, answered: 0, done: false, contact: false }, load());
+  const fresh = () => ({ answers: {}, step: 0, answered: 0, done: false, contact: false });
+  // 給 cf-measure.js 記錄 GA 事件用，只帶題號與動作，不帶作答或聯絡內容
+  const emit = (name, detail) => document.dispatchEvent(new CustomEvent('cf:' + name, { detail }));
+  const newLeadId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+  let state = Object.assign(fresh(), load());
   const persist = () => {
     state.answered = QUESTIONS.filter(q => isAnswered(q, state.answers[q.id])).length;
     save(state);
@@ -124,13 +128,13 @@
     if (inProgress) note.textContent = `已完成 ${state.answered} / 9 題，會從上次的地方接著作答。`;
   }
   startBtn.addEventListener('click', () => {
-    if (state.done) state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    if (state.done) state = fresh();
     renderQ(Math.min(state.step, N - 1), 'fwd');
     show('quiz');
   });
   restartBtn.addEventListener('click', () => {
     clear();
-    state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    state = fresh();
     renderQ(0, 'fwd');
     show('quiz');
   });
@@ -154,6 +158,7 @@
   function renderQ(i, dir) {
     state.step = i;
     persist();
+    emit('step', { step: i + 1 });
     const q = QUESTIONS[i];
     const val = state.answers[q.id];
     renderProgress(i);
@@ -268,7 +273,59 @@
     state.result = score(state.answers);
     persist();
     show('loading');
-    setTimeout(() => { renderResult(true); show('result'); }, reduceMotion ? 300 : 1900);
+    const ready = new Promise(r => setTimeout(r, reduceMotion ? 300 : 1900));
+    if (state.lead || state.contact) ready.then(revealResult);
+    else openLead(ready);
+  }
+  function revealResult() { renderResult(true); show('result'); }
+
+  // ---------- 結果產生中的留資 pop-up ----------
+  // 每次答完出現一次；略過（含 Esc）或送出都會直接顯示結果，不為了等用戶拉長讀取時間。
+  // 送出在背景進行，成功與否都不擋看結果。
+  const leadPop = $('[data-leadpop]');
+  const leadForm = $('[data-leadform]');
+  const perr = k => $(`[data-perr="${k}"]`, leadForm);
+  function leadInvalid(k, msg) {
+    perr(k).textContent = msg;
+    (k === 'consent' ? $('.consent', leadForm) : leadForm.elements[k].closest('.field')).classList.toggle('invalid', !!msg);
+  }
+  function openLead(ready) {
+    leadPop.classList.remove('is-ready');
+    $('[data-lead-status]', leadPop).textContent = '結果整理中…';
+    leadForm.reset();
+    ['contact', 'consent'].forEach(k => leadInvalid(k, ''));
+    ready.then(() => {
+      leadPop.classList.add('is-ready');
+      $('[data-lead-status]', leadPop).textContent = '結果好了！';
+    });
+    leadPop.addEventListener('close', () => ready.then(revealResult), { once: true });
+    setTimeout(() => { leadPop.showModal(); emit('lead_view'); }, reduceMotion ? 0 : 450);
+  }
+  leadPop.addEventListener('cancel', () => emit('lead_skip'));           // Esc
+  $('[data-lead-skip]').addEventListener('click', () => { emit('lead_skip'); leadPop.close(); });
+  leadForm.addEventListener('input', e => { if (e.target.name === 'contact' || e.target.name === 'consent') leadInvalid(e.target.name, ''); });
+  leadForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const contact = leadForm.elements.contact.value.trim();
+    const name = leadForm.elements.name.value.trim();
+    const consent = leadForm.elements.consent.checked;
+    leadInvalid('contact', contact ? '' : '請填寫 LINE ID 或電話，或按「略過」直接看結果');
+    leadInvalid('consent', consent ? '' : '請勾選同意，我們才能與你聯絡');
+    if (!contact) { leadForm.elements.contact.focus(); return; }
+    if (!consent) { leadForm.elements.consent.focus(); return; }
+    state.leadId = state.leadId || newLeadId();
+    state.lead = { contact, name };
+    persist();
+    sendLead();
+    emit('lead_submit');
+    leadPop.close();
+  });
+  function sendLead() {
+    if (!FORM_ENDPOINT) return;
+    const payload = { stage: 'partial', lead_id: state.leadId, contact: state.lead.contact, name: state.lead.name, consent: 'on', answers: state.answers, result: state.result };
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), keepalive: true })
+      .then(r => r.json()).then(out => { if (!out || out.ok !== true) console.warn('[combflo] 留資未寫入', out && out.error); })
+      .catch(() => console.warn('[combflo] 留資送出失敗（連線）'));
   }
 
   // ---------- Result ----------
@@ -318,11 +375,12 @@
 
     // contact state
     if (state.contact && state.variant) showThanks(state.variant, false);
+    else prefillContact();
   }
 
   $('[data-retake]').addEventListener('click', () => {
     clear();
-    state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    state = fresh();
     $('[data-contact-panel]').hidden = false;
     $('[data-thanks]').hidden = true;
     setupIntro();
@@ -362,6 +420,13 @@
 
   // ---------- Contact form ----------
   const form = $('[data-form]');
+  // 中途留過資料的話，最後的表單先帶入，只要補其他欄位
+  function prefillContact() {
+    if (!state.lead) return;
+    if (!form.elements.contact.value) form.elements.contact.value = state.lead.contact || '';
+    if (!form.elements.name.value) form.elements.name.value = state.lead.name || '';
+    form.elements.consent.checked = true;
+  }
   const fail = $('[data-fail]');
   const REQUIRED = {
     company: '請填寫公司名稱',
@@ -398,7 +463,7 @@
     fail.hidden = true;
     if (!validate()) return;
     const fd = Object.fromEntries(new FormData(form));
-    const payload = { ...fd, answers: state.answers, result: state.result };
+    const payload = { ...fd, stage: 'complete', lead_id: state.leadId || '', answers: state.answers, result: state.result };
     const btn = $('[data-submit]');
     btn.classList.add('is-busy');
     btn.textContent = '送出中…';

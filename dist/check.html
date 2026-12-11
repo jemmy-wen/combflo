@@ -92,6 +92,7 @@
           <button class="btn" type="submit" data-next>下一題 <span class="btn-arrow" aria-hidden="true">→</span></button>
         </div>
       </form>
+
     </div>
   </div>
 </section>
@@ -105,6 +106,37 @@
   <p class="loading-text">正在整理你的工廠流程圖鑑…</p>
   <span class="loading-bar"><i></i></span>
 </section>
+
+<!-- ================= 結果產生中：留資 pop-up（可略過） ================= -->
+<dialog class="lead-pop" data-leadpop aria-labelledby="lead-title">
+  <div class="sprite ground lead-pop-art" data-slot="F-02" aria-hidden="true"><img class="character-sticker" src="assets/web/f-02-v1.png" alt=""><span><b>F-02</b>師傅遞出名片</span></div>
+  <form class="lead-form" data-leadform method="dialog" novalidate>
+    <p class="lead-status"><span class="lead-dot" aria-hidden="true"></span><span data-lead-status>結果整理中…</span></p>
+    <h2 id="lead-title" tabindex="-1" autofocus>你的流程圖鑑快好了！</h2>
+    <p class="lead-copy">如果對流程梳理有興趣，留下聯絡方式，我們會主動與你聯繫，先免費聊聊你的現況。不方便的話，直接看結果就好。</p>
+    <div class="lead-fields">
+      <div class="field">
+        <label for="p-contact">LINE ID 或電話</label>
+        <input id="p-contact" name="contact" autocomplete="tel" maxlength="60">
+        <small class="err" data-perr="contact"></small>
+      </div>
+      <div class="field">
+        <label for="p-name">稱呼<em class="optional">選填</em></label>
+        <input id="p-name" name="name" placeholder="例如：王先生／廠長" maxlength="60">
+      </div>
+    </div>
+    <label class="consent">
+      <input type="checkbox" name="consent">
+      <span class="box" aria-hidden="true"></span>
+      <span>我同意時行創意僅為聯絡與評估是否適合試辦，使用我留下的資料。<a href="privacy.html" target="_blank" rel="noopener">隱私說明</a></span>
+    </label>
+    <small class="err" data-perr="consent"></small>
+    <div class="lead-actions">
+      <button class="btn light" type="button" data-lead-skip>略過，直接看結果</button>
+      <button class="btn" type="submit">留下並看結果 <span class="btn-arrow" aria-hidden="true">→</span></button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ================= RESULT ================= -->
 <section class="screen result" data-screen-id="result" aria-labelledby="result-page-title">

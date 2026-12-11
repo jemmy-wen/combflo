@@ -47,6 +47,19 @@
     }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
   }
 
+  // 每一題被看到（check.js 發出 cf:step），用來找出在哪一題流失；每題每次開頁只算一次
+  const seenSteps = new Set();
+  document.addEventListener('cf:step', e => {
+    const step = e.detail && e.detail.step;
+    if (!step || seenSteps.has(step)) return;
+    seenSteps.add(step);
+    track('combflo_check_step', { step: step });
+  });
+  // 結果產生中的留資 pop-up：出現、略過、留下（只記動作，不送填寫內容）
+  document.addEventListener('cf:lead_view', () => track('combflo_leadpop_view', {}, true));
+  document.addEventListener('cf:lead_skip', () => track('combflo_leadpop_skip', {}, true));
+  document.addEventListener('cf:lead_submit', () => track('combflo_leadpop_submit', {}, true));
+
   // 送出聯絡資料：本次有按送出，而且感謝畫面出現（代表表單寫入成功）
   const form = document.querySelector('[data-form]');
   const thanks = document.querySelector('[data-thanks]');
