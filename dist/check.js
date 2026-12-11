@@ -27,8 +27,6 @@
     { id: 'q9', type: 'text', title: '一句話形容你最大的困擾？', placeholder: '例如：訂單一改，每個人手上的資料就對不起來。' },
   ];
   const N = QUESTIONS.length;
-  // 中途留資卡：答完第幾題後出現（4 = 答完 Q4、進入 Q5 前）
-  const SAVE_AFTER = 4;
   /* illustration-files:start */
   const ILLUSTRATION_FILES = {"I-01": "assets/web/i-01-v1.png", "I-02": "assets/web/i-02-v1.png", "I-03": "assets/web/i-03-v1.png", "I-04": "assets/web/i-04-v1.png", "I-05": "assets/web/i-05-v1.png", "I-06": "assets/web/i-06-v1.png", "I-08": "assets/web/i-08-v1.png", "I-10": "assets/web/i-10-v1.png", "I-11": "assets/web/i-11-v1.png", "I-12": "assets/web/i-12-v1.png", "I-07": "assets/web/i-10-v1.png", "I-09": "assets/web/h-05-spreadsheet-v1.png"};
   /* illustration-files:end */
@@ -158,7 +156,6 @@
   }
 
   function renderQ(i, dir) {
-    closeSave();
     state.step = i;
     persist();
     emit('step', { step: i + 1 });
@@ -256,76 +253,15 @@
     const i = state.step + delta;
     if (i < 0) { setupIntro(); show('intro'); return; }
     if (i >= N) { finish(); return; }
-    if (delta > 0 && i === SAVE_AFTER && !state.saveSeen && !state.lead) { openSave(); return; }
     renderQ(i, delta > 0 ? 'fwd' : 'back');
   }
 
   card.addEventListener('submit', e => { e.preventDefault(); if (!nextBtn.disabled) go(1); });
-  $('[data-back]').addEventListener('click', () => (saveOpen ? renderQ(SAVE_AFTER - 1, 'back') : go(-1)));
-
-  // ---------- 中途留資卡 ----------
-  // 只出現一次；略過或送出都直接進下一題。送出在背景進行，成功與否都不擋作答。
-  const saveCard = $('[data-savecard]');
-  let saveOpen = false;
-  function openSave() {
-    saveOpen = true;
-    state.saveSeen = true;
-    state.step = SAVE_AFTER;      // 這時離開，回來會從下一題接著作答，不再出現這張卡
-    persist();
-    renderProgress(SAVE_AFTER);
-    $$('li', seg).forEach(li => li.classList.remove('now'));
-    $('[data-hdr-count]').textContent = `${SAVE_AFTER} / ${N}`;
-    card.hidden = true;
-    saveCard.hidden = false;
-    tip.textContent = '留不留都可以，不影響作答。';
-    saveCard.classList.remove('enter-fwd'); void saveCard.offsetWidth;
-    if (!reduceMotion) saveCard.classList.add('enter-fwd');
-    emit('save_view');
-  }
-  function closeSave() {
-    if (!saveOpen) return;
-    saveOpen = false;
-    saveCard.hidden = true;
-    card.hidden = false;
-  }
-  const serr = k => $(`[data-serr="${k}"]`, saveCard);
-  function saveInvalid(k, msg) {
-    serr(k).textContent = msg;
-    (k === 'consent' ? $('.consent', saveCard) : saveCard.elements[k].closest('.field')).classList.toggle('invalid', !!msg);
-  }
-  saveCard.addEventListener('input', e => { if (e.target.name === 'contact' || e.target.name === 'consent') saveInvalid(e.target.name, ''); });
-  $('[data-save-skip]').addEventListener('click', () => {
-    emit('save_skip');
-    renderQ(SAVE_AFTER, 'fwd');
-  });
-  saveCard.addEventListener('submit', e => {
-    e.preventDefault();
-    const contact = saveCard.elements.contact.value.trim();
-    const name = saveCard.elements.name.value.trim();
-    const consent = saveCard.elements.consent.checked;
-    saveInvalid('contact', contact ? '' : '請填寫 LINE ID 或電話，或按「略過」繼續');
-    saveInvalid('consent', consent ? '' : '請勾選同意，我們才能與你聯絡');
-    if (!contact) { saveCard.elements.contact.focus(); return; }
-    if (!consent) { saveCard.elements.consent.focus(); return; }
-    state.leadId = state.leadId || newLeadId();
-    state.lead = { contact, name };
-    persist();
-    sendPartial();
-    emit('save_submit');
-    renderQ(SAVE_AFTER, 'fwd');
-    feedback.textContent = '收到了，謝謝！繼續作答吧。';
-  });
-  function sendPartial() {
-    if (!FORM_ENDPOINT) return;
-    const payload = { stage: 'partial', lead_id: state.leadId, contact: state.lead.contact, name: state.lead.name, consent: 'on', answers: state.answers };
-    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), keepalive: true })
-      .then(r => r.json()).then(out => { if (!out || out.ok !== true) console.warn('[combflo] 中途留資未寫入', out && out.error); })
-      .catch(() => console.warn('[combflo] 中途留資送出失敗（連線）'));
-  }
+  $('[data-back]').addEventListener('click', () => go(-1));
 
   // number keys pick options
   addEventListener('keydown', e => {
-    if (document.body.dataset.screen !== 'quiz' || saveOpen || e.target.matches('textarea,input')) return;
+    if (document.body.dataset.screen !== 'quiz' || e.target.matches('textarea,input')) return;
     const k = parseInt(e.key, 10);
     if (k >= 1 && k <= 9) { const b = $$('.opt', optsEl)[k - 1]; if (b) { b.click(); b.focus(); } }
   });
@@ -337,7 +273,59 @@
     state.result = score(state.answers);
     persist();
     show('loading');
-    setTimeout(() => { renderResult(true); show('result'); }, reduceMotion ? 300 : 1900);
+    const ready = new Promise(r => setTimeout(r, reduceMotion ? 300 : 1900));
+    if (state.lead || state.contact) ready.then(revealResult);
+    else openLead(ready);
+  }
+  function revealResult() { renderResult(true); show('result'); }
+
+  // ---------- 結果產生中的留資 pop-up ----------
+  // 每次答完出現一次；略過（含 Esc）或送出都會直接顯示結果，不為了等用戶拉長讀取時間。
+  // 送出在背景進行，成功與否都不擋看結果。
+  const leadPop = $('[data-leadpop]');
+  const leadForm = $('[data-leadform]');
+  const perr = k => $(`[data-perr="${k}"]`, leadForm);
+  function leadInvalid(k, msg) {
+    perr(k).textContent = msg;
+    (k === 'consent' ? $('.consent', leadForm) : leadForm.elements[k].closest('.field')).classList.toggle('invalid', !!msg);
+  }
+  function openLead(ready) {
+    leadPop.classList.remove('is-ready');
+    $('[data-lead-status]', leadPop).textContent = '結果整理中…';
+    leadForm.reset();
+    ['contact', 'consent'].forEach(k => leadInvalid(k, ''));
+    ready.then(() => {
+      leadPop.classList.add('is-ready');
+      $('[data-lead-status]', leadPop).textContent = '結果好了！';
+    });
+    leadPop.addEventListener('close', () => ready.then(revealResult), { once: true });
+    setTimeout(() => { leadPop.showModal(); emit('lead_view'); }, reduceMotion ? 0 : 450);
+  }
+  leadPop.addEventListener('cancel', () => emit('lead_skip'));           // Esc
+  $('[data-lead-skip]').addEventListener('click', () => { emit('lead_skip'); leadPop.close(); });
+  leadForm.addEventListener('input', e => { if (e.target.name === 'contact' || e.target.name === 'consent') leadInvalid(e.target.name, ''); });
+  leadForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const contact = leadForm.elements.contact.value.trim();
+    const name = leadForm.elements.name.value.trim();
+    const consent = leadForm.elements.consent.checked;
+    leadInvalid('contact', contact ? '' : '請填寫 LINE ID 或電話，或按「略過」直接看結果');
+    leadInvalid('consent', consent ? '' : '請勾選同意，我們才能與你聯絡');
+    if (!contact) { leadForm.elements.contact.focus(); return; }
+    if (!consent) { leadForm.elements.consent.focus(); return; }
+    state.leadId = state.leadId || newLeadId();
+    state.lead = { contact, name };
+    persist();
+    sendLead();
+    emit('lead_submit');
+    leadPop.close();
+  });
+  function sendLead() {
+    if (!FORM_ENDPOINT) return;
+    const payload = { stage: 'partial', lead_id: state.leadId, contact: state.lead.contact, name: state.lead.name, consent: 'on', answers: state.answers, result: state.result };
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), keepalive: true })
+      .then(r => r.json()).then(out => { if (!out || out.ok !== true) console.warn('[combflo] 留資未寫入', out && out.error); })
+      .catch(() => console.warn('[combflo] 留資送出失敗（連線）'));
   }
 
   // ---------- Result ----------

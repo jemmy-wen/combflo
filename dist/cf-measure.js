@@ -55,10 +55,10 @@
     seenSteps.add(step);
     track('combflo_check_step', { step: step });
   });
-  // 中途留資卡：出現、略過、留下（只記動作，不送填寫內容）
-  document.addEventListener('cf:save_view', () => track('combflo_midsave_view', {}, true));
-  document.addEventListener('cf:save_skip', () => track('combflo_midsave_skip', {}, true));
-  document.addEventListener('cf:save_submit', () => track('combflo_midsave_submit', {}, true));
+  // 結果產生中的留資 pop-up：出現、略過、留下（只記動作，不送填寫內容）
+  document.addEventListener('cf:lead_view', () => track('combflo_leadpop_view', {}, true));
+  document.addEventListener('cf:lead_skip', () => track('combflo_leadpop_skip', {}, true));
+  document.addEventListener('cf:lead_submit', () => track('combflo_leadpop_submit', {}, true));
 
   // 送出聯絡資料：本次有按送出，而且感謝畫面出現（代表表單寫入成功）
   const form = document.querySelector('[data-form]');
