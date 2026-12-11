@@ -92,6 +92,34 @@
           <button class="btn" type="submit" data-next>下一題 <span class="btn-arrow" aria-hidden="true">→</span></button>
         </div>
       </form>
+
+      <!-- 中途留資：答完一半時出現一次，可略過，不影響作答 -->
+      <form class="q-card save-card" data-savecard novalidate hidden aria-labelledby="save-title">
+        <p class="q-meta"><span class="q-no">中場</span><span class="q-kind">選填</span></p>
+        <h2 class="q-title" id="save-title">已經答完 4 題了！<br>先留個聯絡方式嗎？</h2>
+        <p class="save-lead">萬一中途被叫去忙，我們還是能主動跟你聊聊盤點結果。不想留也沒關係，按「略過」就繼續作答。</p>
+        <div class="save-fields">
+          <div class="field">
+            <label for="s-contact">LINE ID 或電話</label>
+            <input id="s-contact" name="contact" autocomplete="tel" maxlength="60">
+            <small class="err" data-serr="contact"></small>
+          </div>
+          <div class="field">
+            <label for="s-name">稱呼<em class="optional">選填</em></label>
+            <input id="s-name" name="name" placeholder="例如：王先生／廠長" maxlength="60">
+          </div>
+        </div>
+        <label class="consent">
+          <input type="checkbox" name="consent">
+          <span class="box" aria-hidden="true"></span>
+          <span>我同意時行創意僅為聯絡與評估是否適合試辦，使用我留下的資料。<a href="privacy.html" target="_blank" rel="noopener">隱私說明</a></span>
+        </label>
+        <small class="err" data-serr="consent"></small>
+        <div class="q-actions save-actions">
+          <button class="btn light" type="button" data-save-skip>略過，繼續作答</button>
+          <button class="btn" type="submit">留下並繼續 <span class="btn-arrow" aria-hidden="true">→</span></button>
+        </div>
+      </form>
     </div>
   </div>
 </section>

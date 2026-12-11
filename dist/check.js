@@ -27,6 +27,8 @@
     { id: 'q9', type: 'text', title: '一句話形容你最大的困擾？', placeholder: '例如：訂單一改，每個人手上的資料就對不起來。' },
   ];
   const N = QUESTIONS.length;
+  // 中途留資卡：答完第幾題後出現（4 = 答完 Q4、進入 Q5 前）
+  const SAVE_AFTER = 4;
   /* illustration-files:start */
   const ILLUSTRATION_FILES = {"I-01": "assets/web/i-01-v1.png", "I-02": "assets/web/i-02-v1.png", "I-03": "assets/web/i-03-v1.png", "I-04": "assets/web/i-04-v1.png", "I-05": "assets/web/i-05-v1.png", "I-06": "assets/web/i-06-v1.png", "I-08": "assets/web/i-08-v1.png", "I-10": "assets/web/i-10-v1.png", "I-11": "assets/web/i-11-v1.png", "I-12": "assets/web/i-12-v1.png", "I-07": "assets/web/i-10-v1.png", "I-09": "assets/web/h-05-spreadsheet-v1.png"};
   /* illustration-files:end */
@@ -95,7 +97,11 @@
   }
 
   // ================= State =================
-  let state = Object.assign({ answers: {}, step: 0, answered: 0, done: false, contact: false }, load());
+  const fresh = () => ({ answers: {}, step: 0, answered: 0, done: false, contact: false });
+  // 給 cf-measure.js 記錄 GA 事件用，只帶題號與動作，不帶作答或聯絡內容
+  const emit = (name, detail) => document.dispatchEvent(new CustomEvent('cf:' + name, { detail }));
+  const newLeadId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+  let state = Object.assign(fresh(), load());
   const persist = () => {
     state.answered = QUESTIONS.filter(q => isAnswered(q, state.answers[q.id])).length;
     save(state);
@@ -124,13 +130,13 @@
     if (inProgress) note.textContent = `已完成 ${state.answered} / 9 題，會從上次的地方接著作答。`;
   }
   startBtn.addEventListener('click', () => {
-    if (state.done) state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    if (state.done) state = fresh();
     renderQ(Math.min(state.step, N - 1), 'fwd');
     show('quiz');
   });
   restartBtn.addEventListener('click', () => {
     clear();
-    state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    state = fresh();
     renderQ(0, 'fwd');
     show('quiz');
   });
@@ -152,8 +158,10 @@
   }
 
   function renderQ(i, dir) {
+    closeSave();
     state.step = i;
     persist();
+    emit('step', { step: i + 1 });
     const q = QUESTIONS[i];
     const val = state.answers[q.id];
     renderProgress(i);
@@ -248,15 +256,76 @@
     const i = state.step + delta;
     if (i < 0) { setupIntro(); show('intro'); return; }
     if (i >= N) { finish(); return; }
+    if (delta > 0 && i === SAVE_AFTER && !state.saveSeen && !state.lead) { openSave(); return; }
     renderQ(i, delta > 0 ? 'fwd' : 'back');
   }
 
   card.addEventListener('submit', e => { e.preventDefault(); if (!nextBtn.disabled) go(1); });
-  $('[data-back]').addEventListener('click', () => go(-1));
+  $('[data-back]').addEventListener('click', () => (saveOpen ? renderQ(SAVE_AFTER - 1, 'back') : go(-1)));
+
+  // ---------- 中途留資卡 ----------
+  // 只出現一次；略過或送出都直接進下一題。送出在背景進行，成功與否都不擋作答。
+  const saveCard = $('[data-savecard]');
+  let saveOpen = false;
+  function openSave() {
+    saveOpen = true;
+    state.saveSeen = true;
+    state.step = SAVE_AFTER;      // 這時離開，回來會從下一題接著作答，不再出現這張卡
+    persist();
+    renderProgress(SAVE_AFTER);
+    $$('li', seg).forEach(li => li.classList.remove('now'));
+    $('[data-hdr-count]').textContent = `${SAVE_AFTER} / ${N}`;
+    card.hidden = true;
+    saveCard.hidden = false;
+    tip.textContent = '留不留都可以，不影響作答。';
+    saveCard.classList.remove('enter-fwd'); void saveCard.offsetWidth;
+    if (!reduceMotion) saveCard.classList.add('enter-fwd');
+    emit('save_view');
+  }
+  function closeSave() {
+    if (!saveOpen) return;
+    saveOpen = false;
+    saveCard.hidden = true;
+    card.hidden = false;
+  }
+  const serr = k => $(`[data-serr="${k}"]`, saveCard);
+  function saveInvalid(k, msg) {
+    serr(k).textContent = msg;
+    (k === 'consent' ? $('.consent', saveCard) : saveCard.elements[k].closest('.field')).classList.toggle('invalid', !!msg);
+  }
+  saveCard.addEventListener('input', e => { if (e.target.name === 'contact' || e.target.name === 'consent') saveInvalid(e.target.name, ''); });
+  $('[data-save-skip]').addEventListener('click', () => {
+    emit('save_skip');
+    renderQ(SAVE_AFTER, 'fwd');
+  });
+  saveCard.addEventListener('submit', e => {
+    e.preventDefault();
+    const contact = saveCard.elements.contact.value.trim();
+    const name = saveCard.elements.name.value.trim();
+    const consent = saveCard.elements.consent.checked;
+    saveInvalid('contact', contact ? '' : '請填寫 LINE ID 或電話，或按「略過」繼續');
+    saveInvalid('consent', consent ? '' : '請勾選同意，我們才能與你聯絡');
+    if (!contact) { saveCard.elements.contact.focus(); return; }
+    if (!consent) { saveCard.elements.consent.focus(); return; }
+    state.leadId = state.leadId || newLeadId();
+    state.lead = { contact, name };
+    persist();
+    sendPartial();
+    emit('save_submit');
+    renderQ(SAVE_AFTER, 'fwd');
+    feedback.textContent = '收到了，謝謝！繼續作答吧。';
+  });
+  function sendPartial() {
+    if (!FORM_ENDPOINT) return;
+    const payload = { stage: 'partial', lead_id: state.leadId, contact: state.lead.contact, name: state.lead.name, consent: 'on', answers: state.answers };
+    fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), keepalive: true })
+      .then(r => r.json()).then(out => { if (!out || out.ok !== true) console.warn('[combflo] 中途留資未寫入', out && out.error); })
+      .catch(() => console.warn('[combflo] 中途留資送出失敗（連線）'));
+  }
 
   // number keys pick options
   addEventListener('keydown', e => {
-    if (document.body.dataset.screen !== 'quiz' || e.target.matches('textarea,input')) return;
+    if (document.body.dataset.screen !== 'quiz' || saveOpen || e.target.matches('textarea,input')) return;
     const k = parseInt(e.key, 10);
     if (k >= 1 && k <= 9) { const b = $$('.opt', optsEl)[k - 1]; if (b) { b.click(); b.focus(); } }
   });
@@ -318,11 +387,12 @@
 
     // contact state
     if (state.contact && state.variant) showThanks(state.variant, false);
+    else prefillContact();
   }
 
   $('[data-retake]').addEventListener('click', () => {
     clear();
-    state = { answers: {}, step: 0, answered: 0, done: false, contact: false };
+    state = fresh();
     $('[data-contact-panel]').hidden = false;
     $('[data-thanks]').hidden = true;
     setupIntro();
@@ -362,6 +432,13 @@
 
   // ---------- Contact form ----------
   const form = $('[data-form]');
+  // 中途留過資料的話，最後的表單先帶入，只要補其他欄位
+  function prefillContact() {
+    if (!state.lead) return;
+    if (!form.elements.contact.value) form.elements.contact.value = state.lead.contact || '';
+    if (!form.elements.name.value) form.elements.name.value = state.lead.name || '';
+    form.elements.consent.checked = true;
+  }
   const fail = $('[data-fail]');
   const REQUIRED = {
     company: '請填寫公司名稱',
@@ -398,7 +475,7 @@
     fail.hidden = true;
     if (!validate()) return;
     const fd = Object.fromEntries(new FormData(form));
-    const payload = { ...fd, answers: state.answers, result: state.result };
+    const payload = { ...fd, stage: 'complete', lead_id: state.leadId || '', answers: state.answers, result: state.result };
     const btn = $('[data-submit]');
     btn.classList.add('is-busy');
     btn.textContent = '送出中…';
